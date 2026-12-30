@@ -1,0 +1,11 @@
+# Dataset mentah dan teks lengkap berita tidak dipublikasikan
+data/
+
+# Berkas pribadi / tugas
+*.docx
+Rancangan_Mesin_Pencari_Berita.md
+
+__pycache__/
+*.pyc
+.venv/
+.streamlit/secrets.toml
