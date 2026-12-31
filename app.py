@@ -3,6 +3,7 @@
 Algoritma berada di folder src/; berkas ini hanya mengatur tampilan.
 """
 import html
+from pathlib import Path
 
 import streamlit as st
 
@@ -24,14 +25,20 @@ CONTOH_KUERI = {
 st.set_page_config(page_title="Mesin Pencari Berita", page_icon="📰", layout="wide")
 
 
-@st.cache_resource(show_spinner="Memuat indeks...")
-def muat_mesin():
-    """Indeks dimuat satu kali, lalu dipakai bersama oleh semua pencarian."""
+def versi_berkas():
+    """Berubah setiap kali kode, indeks, atau gambar diperbarui, supaya cache lama tidak dipakai lagi."""
+    akar = Path(__file__).resolve().parent
+    return max(p.stat().st_mtime_ns for f in ("src", "index", "assets") for p in (akar / f).iterdir() if p.is_file())
+
+
+@st.cache_resource(show_spinner="Memuat indeks...", max_entries=1)
+def muat_mesin(versi):
+    """Indeks dimuat satu kali per versi, lalu dipakai bersama oleh semua pencarian."""
     return MesinPencari()
 
 
-@st.cache_data
-def muat_latar():
+@st.cache_data(max_entries=1)
+def muat_latar(versi):
     return gaya_latar()
 
 
@@ -161,8 +168,9 @@ dan diringkas. Hak atas isi berita tetap pada masing-masing penerbit.
 
 
 def main():
-    st.html(muat_latar())
-    mesin = muat_mesin()
+    versi = versi_berkas()
+    st.html(muat_latar(versi))
+    mesin = muat_mesin(versi)
     st.title("📰 Mesin Pencari Berita")
 
     with st.sidebar:
