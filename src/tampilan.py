@@ -43,6 +43,7 @@ def gaya_latar(folder=FOLDER_ASET):
 [data-testid="stForm"], [class*="st-key-kartu"] {{
     background: light-dark(rgba(255, 255, 255, .9), rgba(13, 23, 35, .9));
 }}
+.katex-display {{ overflow-x: auto; overflow-y: hidden; }}
 @media (max-width: 640px) {{
     .stApp::before, .stApp::after {{ background-position: 25% center; }}
 }}
@@ -76,3 +77,25 @@ def kartu_berita(urutan, berita, kata_kueri, stemming, kamus_stem):
             f'<div style="opacity:.7;font-size:.85rem;margin:.2rem 0 .4rem">{keterangan} · '
             f'Skor {berita["skor"]:.3f}</div>'
             f"<div>{cuplikan}</div>")
+
+
+RUMUS = {
+    "bm25": (r"\text{skor}(q,d)=\sum_{t\in q}\text{idf}(t)\cdot"
+             r"\frac{tf\cdot(k_1+1)}{tf+k_1\left(1-b+b\cdot\frac{|d|}{avgdl}\right)}",
+             r"\text{idf}(t)=\ln\left(1+\frac{N-df+0.5}{df+0.5}\right)"),
+    "tfidf": (r"\cos(q,d)=\frac{\sum_{t\in q} w_{t,q}\cdot w_{t,d}}{|q|\cdot|d|}",
+              r"w=(1+\ln tf)\cdot\ln\frac{N}{df}"),
+}
+
+
+def latex_hitungan(metode, a):
+    """Rumus yang sudah diisi angka; a berasal dari MesinPencari.angka_hitungan."""
+    if metode == "bm25":
+        ulang = rf"{a['tf_kueri']}\cdot " if a["tf_kueri"] > 1 else ""
+        isi = (rf"{ulang}{a['idf']:.4f}\cdot\frac{{{a['tf']}\cdot({a['k1']:g}+1)}}"
+               rf"{{{a['tf']}+{a['k1']:g}\left(1-{a['b']:g}+{a['b']:g}\cdot"
+               rf"\frac{{{a['panjang']}}}{{{a['avgdl']:.2f}}}\right)}}")
+    else:
+        isi = (rf"\frac{{{a['bobot_kueri']:.4f}\cdot{a['bobot_berita']:.4f}}}"
+               rf"{{{a['norma_kueri']:.4f}\cdot{a['norma_berita']:.4f}}}")
+    return rf"\text{{{a['kata']}}}:\quad {isi}={a['nilai']:.3f}"

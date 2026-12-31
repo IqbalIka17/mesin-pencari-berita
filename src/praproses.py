@@ -44,3 +44,13 @@ def praproses(teks, stemming=True, kamus_stem=None):
         if t not in kamus_stem:
             kamus_stem[t] = stem_kata(t)
     return [kamus_stem[t] for t in token]
+
+
+def langkah_praproses(teks, stemming=True, kamus_stem=None):
+    """Nasib tiap token kueri, untuk ditampilkan di tab Cara Kerja."""
+    token = tokenisasi(teks)
+    hasil = iter(praproses(teks, stemming, kamus_stem))
+    return [{"Token": t,
+             "Status": "stopword, dibuang" if t in STOPWORD else "dipakai",
+             "Kata akhir": "-" if t in STOPWORD else next(hasil)}
+            for t in token]

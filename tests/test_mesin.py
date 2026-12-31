@@ -7,7 +7,7 @@ import pandas as pd
 
 from src.bangun_indeks import BERKAS_KORPUS
 from src.mesin import MesinPencari
-from src.praproses import praproses
+from src.praproses import langkah_praproses, praproses
 
 KUERI = ["revisi uu kpk", "kabut asap kebakaran hutan", "habibie meninggal dunia",
          "liga champions real madrid", "harga emas naik"]
@@ -57,6 +57,30 @@ class UjiMesin(unittest.TestCase):
             berita = self.mesin.cari(KUERI[1], metode)["hasil"][0]
             rincian = self.mesin.rincian(berita, metode)
             self.assertAlmostEqual(sum(r["Kontribusi skor"] for r in rincian), berita["skor"], places=2)
+
+    def test_langkah_praproses_sama_dengan_kueri_yang_dicari(self):
+        for kueri in KUERI + ["Yang MEMBAKAR hutan, di Riau!", "yang di dan", "?!"]:
+            for stemming in (True, False):
+                langkah = langkah_praproses(kueri, stemming, self.mesin.kamus_stem)
+                self.assertEqual([x["Kata akhir"] for x in langkah if x["Status"] == "dipakai"],
+                                 self.mesin.cari(kueri, stemming=stemming)["kata"])
+
+    def test_isi_posting(self):
+        ada, tidak = self.mesin.isi_posting(["kpk", "qwertyzxcv", "kpk"])
+        self.assertEqual(ada["df"], self.mesin.cari("kpk")["total"])
+        self.assertEqual((tidak["df"], tidak["Nomor berita (tf)"]), (0, "tidak ada di indeks"))
+
+    def test_angka_hitungan_menghasilkan_kontribusi_yang_sama(self):
+        for kueri in KUERI + ["kpk kpk revisi"]:
+            for stemming in (True, False):
+                jawaban = self.mesin.cari(kueri, "bm25", stemming, k1=1.7, b=0.4)
+                a = self.mesin.angka_hitungan(jawaban["hasil"][0], jawaban["kata"], "bm25", stemming, 1.7, 0.4)
+                self.assertAlmostEqual(a["nilai"], a["tf_kueri"] * a["idf"] * a["tf"] * (a["k1"] + 1) / (
+                    a["tf"] + a["k1"] * (1 - a["b"] + a["b"] * a["panjang"] / a["avgdl"])))
+                jawaban = self.mesin.cari(kueri, "tfidf", stemming)
+                a = self.mesin.angka_hitungan(jawaban["hasil"][0], jawaban["kata"], "tfidf", stemming)
+                self.assertAlmostEqual(a["nilai"], a["bobot_kueri"] * a["bobot_berita"]
+                                       / (a["norma_kueri"] * a["norma_berita"]))
 
     @unittest.skipUnless(BERKAS_KORPUS.exists(), "data/korpus.csv tidak tersedia")
     def test_sama_dengan_hitungan_matriks_numpy(self):

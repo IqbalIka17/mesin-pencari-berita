@@ -2,14 +2,24 @@
 
 Algoritma berada di folder src/; berkas ini hanya mengatur tampilan.
 """
+import html
+
 import streamlit as st
 
 from src.mesin import MesinPencari
 from src.pemeringkatan import B, K1
-from src.tampilan import gaya_latar, kartu_berita
+from src.praproses import langkah_praproses
+from src.tampilan import RUMUS, gaya_latar, kartu_berita, latex_hitungan
 
 NAMA_METODE = {"bm25": "BM25", "tfidf": "TF-IDF + Cosine"}
 SEMUA = "Semua kategori"
+CONTOH_KUERI = {
+    "Kueri biasa": "revisi UU KPK",
+    "Kata berimbuhan": "membakar hutan",
+    "Huruf besar dan tanda baca": "HARGA EMAS, naik!",
+    "Hanya stopword": "yang di dan",
+    "Tidak ada di korpus": "qwertyzxcv",
+}
 
 st.set_page_config(page_title="Mesin Pencari Berita", page_icon="📰", layout="wide")
 
@@ -23,6 +33,11 @@ def muat_mesin():
 @st.cache_data
 def muat_latar():
     return gaya_latar()
+
+
+def isi_kueri(teks):
+    """Dipanggil tombol contoh: mengisi kolom kata kunci, lalu halaman dijalankan ulang."""
+    st.session_state["kueri"] = teks
 
 
 def tampilkan_hasil(mesin, jawaban, metode, stemming, dengan_rincian):
@@ -58,6 +73,70 @@ def halaman_perbandingan(mesin, kueri, opsi):
             tampilkan_hasil(mesin, isi, metode, opsi["stemming"], dengan_rincian=False)
 
 
+def halaman_cara_kerja(mesin, kueri, opsi):
+    """Menjelaskan pencarian yang sedang berjalan dengan angka dari mesin yang sama."""
+    metode, stemming = opsi["metode"], opsi["stemming"]
+    indeks = mesin.indeks[stemming]
+    with st.container(border=True, key="kartu-langkah-0"):
+        st.subheader("Pengindeksan")
+        st.markdown(f"""
+Dikerjakan satu kali sebelum aplikasi dijalankan.
+
+1. Judul dan isi **{indeks.jumlah_dokumen}** berita diproses seperti kueri di bawah: huruf kecil,
+   tokenisasi, stopword removal{", lalu stemming" if stemming else " (stemming sedang dimatikan)"}.
+2. Tiap kata dicatat di **inverted index**: kata itu ada di berita nomor berapa dan muncul berapa kali (tf).
+   Hasilnya **{len(indeks.posting)}** kata unik.
+3. Panjang tiap berita disimpan untuk BM25 (rata-rata **{indeks.rata_panjang:.2f}** token), dan panjang
+   vektornya untuk Cosine Similarity.
+""")
+    if not kueri.strip():
+        st.info("Masukkan kata kunci atau pilih contoh untuk melihat pemrosesan kueri langkah demi langkah.")
+        return
+
+    with st.container(border=True, key="kartu-langkah-1"):
+        st.subheader("1. Kueri diproses")
+        st.caption("Kueri asli, lalu setelah diubah menjadi huruf kecil:")
+        st.code(f"{kueri}\n{kueri.lower()}", language=None)
+        langkah = langkah_praproses(kueri, stemming, mesin.kamus_stem)
+        if langkah:
+            st.caption("Kueri dipecah menjadi token, stopword dibuang, "
+                       + ("lalu sisanya diubah menjadi kata dasar." if stemming else "tanpa stemming."))
+            st.table(langkah)
+    jawaban = mesin.cari(kueri, **opsi)
+    if not jawaban["kata"]:
+        st.warning("Tidak ada kata yang tersisa, jadi pencarian berhenti di sini.")
+        return
+
+    with st.container(border=True, key="kartu-langkah-2"):
+        st.subheader("2. Kata dicari di inverted index")
+        st.caption("df = jumlah berita yang memuat kata itu. Hanya lima isi pertama yang ditampilkan.")
+        st.table(mesin.isi_posting(jawaban["kata"], stemming))
+        saringan = f" dalam kategori {opsi['kategori']}" if opsi["kategori"] else ""
+        st.markdown(f"**{jawaban['total']}** berita{saringan} memuat minimal satu kata kueri dan menjadi kandidat.")
+    if not jawaban["hasil"]:
+        st.warning("Tidak ada kandidat, jadi tidak ada skor yang dihitung.")
+        return
+
+    teratas = jawaban["hasil"][0]
+    with st.container(border=True, key="kartu-langkah-3"):
+        st.subheader(f"3. Skor dihitung dengan {NAMA_METODE[metode]}")
+        for rumus in RUMUS[metode]:
+            st.latex(rumus)
+        st.html(f"Contoh pada hasil teratas: <b>{html.escape(teratas['judul'])}</b>")
+        st.caption("Kata dengan kontribusi terbesar, dengan angka yang sudah dimasukkan ke rumus:")
+        angka = mesin.angka_hitungan(teratas, jawaban["kata"], metode, stemming, opsi["k1"], opsi["b"])
+        st.latex(latex_hitungan(metode, angka))
+        st.caption("Kontribusi semua kata pada berita itu:")
+        st.table(mesin.rincian(teratas, metode, stemming))
+        st.markdown(f"Jumlah kontribusi = skor berita = **{teratas['skor']:.3f}**")
+
+    with st.container(border=True, key="kartu-langkah-4"):
+        st.subheader("4. Berita diurutkan")
+        st.caption("Dari skor tertinggi. Urutan ini sama dengan yang tampil di tab Pencarian.")
+        st.table([{"Peringkat": i, "Nomor berita": h["id"], "Skor": f"{h['skor']:.3f}"}
+                  for i, h in enumerate(jawaban["hasil"][:5], 1)])
+
+
 def halaman_tentang(mesin):
     indeks = mesin.indeks[True]
     for kolom, (nama, nilai) in zip(st.columns(3), {
@@ -67,14 +146,10 @@ def halaman_tentang(mesin):
     }.items()):
         kolom.metric(nama, nilai)
     st.container(border=True, key="kartu-tentang").markdown("""
-**Cara kerja**
+**Metode**
 
-1. Kueri diubah menjadi huruf kecil, dipecah menjadi kata, dibuang stopword-nya, lalu di-stemming.
-2. Inverted index mengambil berita yang memuat minimal satu kata kueri.
-3. BM25 atau TF-IDF + Cosine Similarity menghitung skor tiap berita.
-4. Berita diurutkan dari skor tertinggi.
-
-Inverted index, TF-IDF, dan BM25 ditulis sendiri dengan Python.
+Inverted index, TF-IDF + Cosine Similarity, dan BM25 ditulis sendiri dengan Python. Langkahnya dapat
+dilihat di tab Cara Kerja.
 
 **Data**
 
@@ -104,10 +179,17 @@ def main():
             "kategori": None if kategori == SEMUA else kategori}
 
     with st.form("pencarian"):
-        kueri = st.text_input("Kata kunci", placeholder="Contoh: revisi UU KPK")
+        kueri = st.text_input("Kata kunci", key="kueri", placeholder="Contoh: revisi UU KPK")
         ditekan = st.form_submit_button("Cari", type="primary")
 
-    cari, banding, tentang = st.tabs(["Pencarian", "Perbandingan metode", "Tentang"])
+    st.caption("Coba contoh kueri:")
+    with st.container(horizontal=True):
+        for nama, teks in CONTOH_KUERI.items():
+            st.button(nama, key=f"contoh-{nama}", help=f"Kueri: {teks}", on_click=isi_kueri, args=(teks,))
+
+    cari, cara, banding, tentang = st.tabs(["Pencarian", "Cara Kerja", "Perbandingan metode", "Tentang"])
+    with cara:
+        halaman_cara_kerja(mesin, kueri, opsi)
     with tentang:
         halaman_tentang(mesin)
 

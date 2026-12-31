@@ -20,7 +20,7 @@ Inverted index, TF-IDF + Cosine Similarity, dan BM25 ditulis sendiri dengan Pyth
 | `src/indeks.py` | Inverted index |
 | `src/pemeringkatan.py` | Rumus TF-IDF dan BM25 |
 | `src/mesin.py` | Mesin pencari |
-| `src/tampilan.py` | Kartu hasil dan sorotan kata |
+| `src/tampilan.py` | Kartu hasil, sorotan kata, rumus, dan gambar latar |
 | `src/persiapan_data.py` | Pembersihan dataset |
 | `src/bangun_indeks.py` | Pembuatan indeks |
 | `index/` | Indeks dan ringkasan berita yang dipakai aplikasi |
