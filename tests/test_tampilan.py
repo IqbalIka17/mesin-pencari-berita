@@ -1,13 +1,18 @@
 """Uji sorotan kata dan kartu hasil."""
 import unittest
 
-from src.tampilan import kartu_berita, sorot
+from src.tampilan import gaya_latar, kartu_berita, sorot
 
 
 class UjiTampilan(unittest.TestCase):
     def test_kata_berimbuhan_ikut_disorot(self):
         self.assertEqual(sorot("Kebakaran hutan!", ["bakar"], True, {}), "<mark>Kebakaran</mark> hutan!")
         self.assertEqual(sorot("Kebakaran hutan!", ["bakar"], False, {}), "Kebakaran hutan!")
+
+    def test_latar_memuat_dua_gambar(self):
+        gaya = gaya_latar()
+        self.assertEqual(gaya.count("url(data:image/webp;base64,"), 2)
+        self.assertEqual(gaya.count("{"), gaya.count("}"))
 
     def test_html_dari_data_tidak_dijalankan(self):
         berita = {"judul": "<script>x</script>", "cuplikan": 'a & "b"', "penerbit": "P", "kategori": "K",

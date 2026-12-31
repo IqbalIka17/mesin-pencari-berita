@@ -6,7 +6,7 @@ import streamlit as st
 
 from src.mesin import MesinPencari
 from src.pemeringkatan import B, K1
-from src.tampilan import kartu_berita
+from src.tampilan import gaya_latar, kartu_berita
 
 NAMA_METODE = {"bm25": "BM25", "tfidf": "TF-IDF + Cosine"}
 SEMUA = "Semua kategori"
@@ -20,9 +20,15 @@ def muat_mesin():
     return MesinPencari()
 
 
+@st.cache_data
+def muat_latar():
+    return gaya_latar()
+
+
 def tampilkan_hasil(mesin, jawaban, metode, stemming, dengan_rincian):
     for urutan, berita in enumerate(jawaban["hasil"], 1):
-        with st.container(border=True):
+        # Awalan "kartu" pada key dipakai CSS untuk memberi latar pada kartu.
+        with st.container(border=True, key=f"kartu-{metode}-{urutan}-{dengan_rincian}"):
             st.html(kartu_berita(urutan, berita, jawaban["kata"], stemming, mesin.kamus_stem))
             if dengan_rincian:
                 with st.expander("Rincian skor"):
@@ -60,7 +66,7 @@ def halaman_tentang(mesin):
         "Rata-rata panjang": f"{indeks.rata_panjang:.0f} token",
     }.items()):
         kolom.metric(nama, nilai)
-    st.markdown("""
+    st.container(border=True, key="kartu-tentang").markdown("""
 **Cara kerja**
 
 1. Kueri diubah menjadi huruf kecil, dipecah menjadi kata, dibuang stopword-nya, lalu di-stemming.
@@ -80,6 +86,7 @@ dan diringkas. Hak atas isi berita tetap pada masing-masing penerbit.
 
 
 def main():
+    st.html(muat_latar())
     mesin = muat_mesin()
     st.title("📰 Mesin Pencari Berita")
 

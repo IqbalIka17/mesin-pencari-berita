@@ -1,0 +1,18 @@
+# Warna disesuaikan dengan gambar latar di folder assets/.
+# Pengunjung dapat mengganti tema lewat menu di kanan atas.
+
+[theme.light]
+primaryColor = "#C8373F"
+backgroundColor = "#F3F9FE"
+secondaryBackgroundColor = "#E3EEF8"
+textColor = "#14263A"
+borderColor = "#C1D2E5"
+linkColor = "#1F5F99"
+
+[theme.dark]
+primaryColor = "#D9484F"
+backgroundColor = "#080F18"
+secondaryBackgroundColor = "#132130"
+textColor = "#E6EDF5"
+borderColor = "#2A3B4D"
+linkColor = "#7CB8EA"
